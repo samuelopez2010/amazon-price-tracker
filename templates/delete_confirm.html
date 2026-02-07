@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="form-container" style="text-align: center;">
+    <h2 style="color: var(--text-main); margin-top: 0;">Stop Tracking?</h2>
+    <p style="color: var(--text-muted); margin-bottom: 2rem;">
+        You are about to remove <strong>{{ product.title }}</strong>.
+    </p>
+    
+    <form method="post">
+        {% csrf_token %}
+        <div style="display: flex; gap: 1rem; justify-content: center;">
+            <a href="{% url 'dashboard' %}" class="btn btn-secondary">Cancel</a>
+            <button type="submit" class="btn btn-danger">Yes, Delete</button>
+        </div>
+    </form>
+</div>
+{% endblock %}

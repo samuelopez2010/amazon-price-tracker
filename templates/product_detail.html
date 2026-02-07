@@ -1,0 +1,234 @@
+{% extends 'base.html' %}
+{% load humanize %}
+
+{% block content %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@2.1.0/dist/chartjs-plugin-annotation.min.js"></script>
+
+<div class="top-bar">
+    <div>
+        <div style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 0.5rem; display: flex; gap: 0.5rem; align-items: center;">
+            Dashboard <span style="color: #cbd5e1;">›</span> Electronics <span style="color: #cbd5e1;">›</span> Audio
+        </div>
+        <h1 class="page-title" style="max-width: 800px; line-height: 1.2;">{{ product.title }}</h1>
+    </div>
+    <div style="display: flex; gap: 1rem;">
+       <a href="{% url 'verify_price' product.pk %}" class="btn btn-secondary">🔄 Refresh Price</a>
+       <button class="btn btn-secondary">🔔 Set Alert</button>
+       <a href="{{ product.url }}" target="_blank" class="btn btn-primary">Visit Site</a>
+    </div>
+</div>
+
+<div style="display: flex; gap: 2rem; flex-wrap: wrap;">
+    <!-- Left Column: Chart & Metrics -->
+    <div style="flex: 2; min-width: 600px;">
+        
+        <!-- Big Price Header -->
+        <div style="margin-bottom: 2rem;">
+            <div style="display: flex; align-items: baseline; gap: 1rem;">
+                <span style="font-size: 3.5rem; font-weight: 800; letter-spacing: -1px; color: var(--text-main);">${{ product.current_price|stringformat:".2f"|intcomma }}</span>
+                
+                {% if price_diff_pct < 0 %}
+                    <span style="color: var(--accent); font-weight: 600; font-size: 1.1rem;">
+                        ↓ {{ price_diff_pct|slice:"1:" }}% vs Avg
+                    </span>
+                {% elif price_diff_pct > 0 %}
+                     <span style="color: var(--danger); font-weight: 600; font-size: 1.1rem;">
+                        ↑ {{ price_diff_pct }}% vs Avg
+                    </span>
+                {% else %}
+                    <span style="color: var(--text-muted); font-weight: 600; font-size: 1.1rem;">
+                        - Avg Price
+                    </span>
+                {% endif %}
+            </div>
+            <div style="color: var(--text-muted); font-size: 0.9rem;">Updated just now</div>
+        </div>
+
+        <!-- Chart Card -->
+        <div class="card" style="padding: 2rem; margin-bottom: 2rem;">
+            <div style="display: flex; justify-content: space-between; margin-bottom: 2rem;">
+                <div>
+                   <h3 style="margin: 0;">Price History</h3>
+                   <span style="font-size: 0.85rem; color: var(--text-muted);">Fluctuation over time</span>
+                </div>
+                
+                <div style="background: #f1f5f9; padding: 2px; border-radius: 6px; display: inline-flex; height: fit-content;">
+                    <span style="padding: 4px 12px; font-size: 0.8rem; font-weight: 600; color: var(--text-muted); cursor: pointer;">1M</span>
+                    <span style="padding: 4px 12px; font-size: 0.8rem; font-weight: 600; background: white; border-radius: 4px; box-shadow: 0 1px 2px rgba(0,0,0,0.1); cursor: pointer;">3M</span>
+                    <span style="padding: 4px 12px; font-size: 0.8rem; font-weight: 600; color: var(--text-muted); cursor: pointer;">6M</span>
+                    <span style="padding: 4px 12px; font-size: 0.8rem; font-weight: 600; color: var(--text-muted); cursor: pointer;">1Y</span>
+                    <span style="padding: 4px 12px; font-size: 0.8rem; font-weight: 600; color: var(--text-muted); cursor: pointer;">All</span>
+                </div>
+            </div>
+            
+            <div style="height: 300px;">
+                <canvas id="priceChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Metrics Grid -->
+        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.5rem;">
+            <div class="card" style="padding: 1.5rem; align-items: flex-start;">
+                <span style="font-size: 0.7rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em;">Current Price</span>
+                <span style="font-size: 1.5rem; font-weight: 700; margin-top: 0.5rem; color: var(--text-main);">${{ product.current_price|stringformat:".2f"|intcomma }}</span>
+            </div>
+            <div class="card" style="padding: 1.5rem; align-items: flex-start;">
+                <span style="font-size: 0.7rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em;">Lowest Price</span>
+                <span style="font-size: 1.5rem; font-weight: 700; margin-top: 0.5rem; color: var(--accent);">${{ min_price|default:product.current_price|stringformat:".2f"|intcomma }}</span>
+                <span style="font-size: 0.7rem; color: var(--text-muted); margin-top: 0.25rem;">Historical Low</span>
+            </div>
+            <div class="card" style="padding: 1.5rem; align-items: flex-start;">
+                <span style="font-size: 0.7rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em;">Average Price</span>
+                <span style="font-size: 1.5rem; font-weight: 700; margin-top: 0.5rem; color: var(--text-main);">${{ avg_price|stringformat:".2f"|intcomma }}</span>
+            </div>
+            <div class="card" style="padding: 1.5rem; align-items: flex-start;">
+                <span style="font-size: 0.7rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em;">Highest Price</span>
+                <span style="font-size: 1.5rem; font-weight: 700; margin-top: 0.5rem; color: var(--text-main);">${{ max_price|default:product.current_price|stringformat:".2f"|intcomma }}</span>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Right Column: Product Card & Insights -->
+    <div style="flex: 1; min-width: 300px; display: flex; flex-direction: column; gap: 1.5rem;">
+        
+        <!-- Product Image Card -->
+        <div class="card" style="padding: 3rem; align-items: center; justify-content: center; background: white;">
+             {% if product.image_url %}
+                <img src="{{ product.image_url }}" alt="{{ product.title }}" style="max-width: 100%; max-height: 250px; object-fit: contain;">
+            {% else %}
+                <div style="height: 200px; display: flex; align-items: center; color: var(--text-muted);">No Image</div>
+            {% endif %}
+        </div>
+
+        <!-- Buy Options -->
+        <div class="card" style="padding: 1.5rem;">
+            <h4 style="margin: 0 0 1rem 0;">Buy Now</h4>
+            <!-- Amazon -->
+            <a href="{{ product.url }}" target="_blank" class="btn btn-secondary" style="justify-content: space-between; margin-bottom: 0.75rem; width: 100%; box-sizing: border-box; padding: 0.75rem 1rem;">
+                <span style="display: flex; align-items: center; gap: 0.75rem;">
+                    <span style="background: #ff9900; color: white; border-radius: 4px; padding: 2px 6px; font-size: 0.8rem; font-weight: bold;">a</span>
+                    <div style="display: flex; flex-direction: column; align-items: flex-start; line-height: 1.2;">
+                         <span style="font-weight: 600; font-size: 0.9rem;">Amazon</span>
+                         <span style="font-size: 0.75rem; color: var(--accent);">Best Price</span>
+                    </div>
+                </span>
+                <span style="font-weight: 600;">${{ product.current_price }} ↗</span>
+            </a>
+            
+            <!-- Mercado Libre -->
+            <a href="#" class="btn btn-secondary" style="justify-content: space-between; width: 100%; box-sizing: border-box; padding: 0.75rem 1rem;">
+                <span style="display: flex; align-items: center; gap: 0.75rem;">
+                    <span style="background: #ffe600; color: #2d3277; border-radius: 4px; padding: 2px 6px; font-size: 0.8rem; font-weight: bold;">ML</span>
+                    <span style="font-weight: 600; font-size: 0.9rem;">Mercado Libre</span>
+                </span>
+                <span style="font-weight: 600;">Check ↗</span>
+            </a>
+        </div>
+
+        <!-- AI Insight -->
+        <div class="card" style="padding: 1.5rem; background: var(--primary); color: white; border: none;">
+            <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 1rem;">
+                <span style="font-size: 1.2rem;">✨</span>
+                <h4 style="margin: 0; color: white;">AI Insight</h4>
+            </div>
+            <p style="font-size: 0.9rem; margin-bottom: 2rem; line-height: 1.5; opacity: 0.9;">
+                {{ insight }}
+            </p>
+            
+            <!-- Progress Line -->
+            <div style="background: rgba(255,255,255,0.2); height: 4px; border-radius: 2px; margin-bottom: 0.5rem; position: relative;">
+                <div style="position: absolute; left: {% if recommendation == 'Buy Now' %}0%{% elif recommendation == 'Wait' %}100%{% else %}50%{% endif %}; top: -3px; width: 10px; height: 10px; background: white; border-radius: 50%; transform: translateX(-50%);"></div>
+            </div>
+            
+            <div style="display: flex; justify-content: space-between; font-size: 0.75rem; font-weight: 600; opacity: 0.9;">
+                <span>Buy Now</span>
+                <span>Wait (Recommended)</span>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script>
+    const ctx = document.getElementById('priceChart').getContext('2d');
+    const targetPrice = {{ product.target_price }};
+    const prices = {{ chart_data|safe }};
+    // Create an array for target price line of same length as data
+    const targetData = new Array(prices.length).fill(targetPrice);
+
+    const priceChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: {{ chart_labels|safe }},
+            datasets: [
+                {
+                    label: 'Price',
+                    data: prices,
+                    borderColor: '#2563eb',
+                    backgroundColor: 'rgba(37, 99, 235, 0.1)',
+                    borderWidth: 3,
+                    tension: 0.4,
+                    fill: true,
+                    pointBackgroundColor: '#ffffff',
+                    pointBorderColor: '#2563eb',
+                    pointBorderWidth: 2,
+                    pointRadius: 4,
+                    pointHoverRadius: 6,
+                    order: 2
+                },
+                {
+                    label: 'Target',
+                    data: targetData,
+                    borderColor: '#94a3b8',
+                    borderWidth: 2,
+                    borderDash: [5, 5],
+                    pointRadius: 0,
+                    fill: false,
+                    tension: 0,
+                    order: 1
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    backgroundColor: '#1e293b',
+                    padding: 12,
+                    titleFont: { family: 'Inter', size: 13 },
+                    bodyFont: { family: 'Inter', size: 13 },
+                    callbacks: {
+                        label: function(context) {
+                            return '$' + context.parsed.y;
+                        }
+                    }
+                }
+            },
+            scales: {
+                y: {
+                    grid: { borderDash: [4, 4], color: '#e2e8f0', drawBorder: false },
+                    ticks: { 
+                        callback: function(value) { return '$' + value; },
+                        font: { family: 'Inter', size: 11 },
+                        color: '#64748b'
+                    },
+                    border: { display: false } // Hide y-axis line
+                },
+                x: {
+                    grid: { display: false },
+                    ticks: {
+                        font: { family: 'Inter', size: 11 },
+                        color: '#64748b'
+                    },
+                    border: { display: false }
+                }
+            }
+        }
+    });
+</script>
+
+{% endblock %}

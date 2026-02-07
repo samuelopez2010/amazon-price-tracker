@@ -1,0 +1,162 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div style="display: flex; justify-content: center; align-items: center; min-height: 80vh; background: rgba(0,0,0,0.4); position: fixed; top: 0; left: 0; width: 100%; z-index: 9999;">
+    
+    <div class="form-container" style="width: 600px; max-width: 90%; background: white; border-radius: 12px; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04); position: relative; padding: 0;">
+        
+        <!-- Header -->
+        <div style="padding: 1.5rem; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center;">
+            <h2 style="margin: 0; font-size: 1.25rem; font-weight: 700;">Track a New Product</h2>
+            <a href="{% url 'dashboard' %}" style="text-decoration: none; color: var(--text-muted); font-size: 1.5rem; line-height: 1;">&times;</a>
+        </div>
+
+        <div style="padding: 1.5rem;">
+            
+            <form method="post" id="trackForm">
+                {% csrf_token %}
+                
+                <!-- URL Input -->
+                <div class="form-group">
+                    <label for="url" style="font-weight: 600; font-size: 0.9rem; margin-bottom: 0.5rem;">Product Link</label>
+                    <div style="display: flex; align-items: center; background: #f3f4f6; padding: 0.75rem; border-radius: 8px; border: 1px solid var(--border);">
+                        <span style="color: var(--text-muted); margin-right: 0.5rem;">🔗</span>
+                        <input type="url" name="url" id="url" required placeholder="https://www.amazon.com/..." style="background: transparent; border: none; outline: none; flex: 1; font-family: 'Inter'; padding: 0;">
+                        <span style="color: var(--accent); display: none;" id="urlCheck">✔</span>
+                    </div>
+                </div>
+
+                <!-- Preview Card (Simulated for now, usually requires JS fetch) -->
+                <div style="border: 1px solid var(--border); border-radius: 8px; padding: 1rem; margin-bottom: 2rem; display: flex; gap: 1rem; align-items: center;">
+                    <div style="width: 80px; height: 80px; background: #1e293b; border-radius: 6px; display: flex; align-items: center; justify-content: center;">
+                        <span style="font-size: 2rem;">🛍️</span> 
+                    </div>
+                    <div>
+                        <h4 style="margin: 0 0 0.25rem 0; font-size: 0.95rem;">Enter URL to fetch product...</h4>
+                        <div style="font-size: 0.85rem; color: var(--text-muted);">Sold by <strong>Amazon/MercadoLibre</strong></div>
+                        <div style="margin-top: 0.25rem;">
+                            <span style="font-weight: 700; font-size: 1.1rem;">$--.--</span>
+                            <span style="text-decoration: line-through; color: var(--text-muted); font-size: 0.8rem; margin-left: 0.5rem;">$--.--</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Price Slider Section -->
+                <div style="margin-bottom: 2.5rem;">
+                    <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 1rem;">
+                        <label style="font-weight: 600;">Alert me when price drops to:</label>
+                        <div style="background: #eff6ff; color: var(--primary); font-weight: 700; font-size: 1.25rem; padding: 0.25rem 0.75rem; border-radius: 6px;" id="priceDisplay">$0.00</div>
+                    </div>
+                    
+                    <input type="range" min="1" max="1000" value="0" class="slider" id="priceRange" style="width: 100%; -webkit-appearance: none; height: 6px; border-radius: 5px; background: #e2e8f0; outline: none;">
+                    <input type="hidden" name="target_price" id="target_price">
+
+                    <div style="display: flex; justify-content: space-between; margin-top: 0.5rem; font-size: 0.8rem; color: var(--text-muted);">
+                        <span>$0</span>
+                        <span>Current Price: $--.--</span>
+                    </div>
+                </div>
+
+                <!-- Actions -->
+                <div style="display: flex; justify-content: flex-end; gap: 1rem; align-items: center;">
+                    <span style="font-size: 0.75rem; color: var(--text-muted);">ⓘ Prices update every 24h</span>
+                    <div style="flex: 1;"></div>
+                    <a href="{% url 'dashboard' %}" style="text-decoration: none; color: var(--text-main); font-weight: 500;">Cancel</a>
+                    <button type="submit" class="btn btn-primary" style="padding: 0.75rem 1.5rem;">🔔 Start Tracking</button>
+                </div>
+
+            </form>
+        </div>
+    </div>
+</div>
+
+<style>
+/* Slider styling */
+.slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: white;
+  border: 2px solid var(--primary);
+  cursor: pointer;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.1);
+}
+</style>
+
+<script>
+    // Simple script to sync range and display
+    const range = document.getElementById('priceRange');
+    const display = document.getElementById('priceDisplay');
+    const input = document.getElementById('target_price');
+    const urlInput = document.getElementById('url');
+    const previewTitle = document.querySelector('h4');
+    const previewPrice = document.querySelector('h4 + div + div span:first-child');
+    const previewImageContainer = document.querySelector('div[style*="width: 80px"]');
+    const currentPriceLabel = document.querySelector('.slider + input + div span:last-child');
+    const sliderContainer = document.querySelector('.slider');
+
+    range.addEventListener('input', function() {
+        const val = this.value;
+        display.textContent = '$' + parseFloat(val).toFixed(2);
+        input.value = val;
+        
+        // Update background gradient for slider
+        const min = this.min;
+        const max = this.max;
+        const percentage = ((val - min) / (max - min)) * 100;
+        this.style.background = `linear-gradient(to right, var(--primary) ${percentage}%, #e2e8f0 ${percentage}%)`;
+    });
+
+    // Debounce function
+    function debounce(func, wait) {
+        let timeout;
+        return function(...args) {
+            clearTimeout(timeout);
+            timeout = setTimeout(() => func.apply(this, args), wait);
+        };
+    }
+
+    // Fetch product details
+    urlInput.addEventListener('input', debounce(async function() {
+        const url = this.value;
+        if (!url || !url.startsWith('http')) return;
+
+        previewTitle.textContent = 'Fetching details...';
+        
+        try {
+            const response = await fetch(`/preview-product/?url=${encodeURIComponent(url)}`);
+            const data = await response.json();
+            
+            if (data.error) {
+                previewTitle.textContent = 'Error: ' + data.error;
+                return;
+            }
+
+            // Update UI
+            previewTitle.textContent = data.title;
+            previewPrice.textContent = '$' + data.price;
+            currentPriceLabel.textContent = 'Current Price: $' + data.price;
+            
+            if (data.image_url) {
+                previewImageContainer.innerHTML = `<img src="${data.image_url}" style="width: 100%; height: 100%; object-fit: cover; border-radius: 6px;">`;
+            }
+
+            // Update slider max to roughly double the price
+            const currentPrice = parseFloat(data.price);
+            range.max = Math.ceil(currentPrice * 1.5);
+            range.value = Math.ceil(currentPrice * 0.9); // Default target 90%
+            input.value = range.value;
+            display.textContent = '$' + parseFloat(range.value).toFixed(2);
+            
+            // Trigger input event to update gradient
+            range.dispatchEvent(new Event('input'));
+
+        } catch (error) {
+            console.error('Error fetching preview:', error);
+            previewTitle.textContent = 'Failed to fetch details.';
+        }
+    }, 1000));
+</script>
+{% endblock %}
